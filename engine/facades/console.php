@@ -158,11 +158,25 @@
 				return $this->contents($facade);
 
 			$args = array_map(function ($a) {
-				return $a !== '' and ($a[0] === '{' or $a[0] === '[') ? json_decode($a, true) : $a;
+				return ($a !== '' && ($a[0] === '{' || $a[0] === '[')) ? json_decode($a, true) : $a;
 			}, array_slice($tokens, 2));
 
-			$result = call_user_func_array([$facade, $method], $args);
-			if ($result !== null)
+			//Разводим каналы результата: вывод метода буферизуем и печатаем как есть,
+			//return показываем только если метод промолчал — один вызов = один результат.
+			//Уровень страхуем от метода, снявшего чужой буфер: снимаем только наш.
+			$level = ob_get_level();
+			ob_start();
+			try {
+				$result = call_user_func_array([$facade, $method], $args);
+			}
+			finally {
+				//Печать внутри finally: при исключении в методе его частичный
+				//вывод не должен пропасть — он шёл в stdout до броска
+				$printed = ob_get_level() > $level ? (string) ob_get_clean() : '';
+				echo $printed;
+			}
+
+			if ($result !== null and $printed === '')
 				echo is_scalar($result)
 					? $result."\n"
 					: json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)."\n";
