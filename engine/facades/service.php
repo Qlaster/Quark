@@ -171,7 +171,7 @@
 
 			//Один инстанс: наша cmdline сама совпадает с сигнатурой — исключаем свой pid
 			if (empty($flags['force']) and $pids = array_diff($this->status($name)['pids'], [getmypid()]))
-				throw new \Exception("Service '$name' is already running (pid ".implode(',', $pids).")");
+				throw new \Exception("Service '$name' is already running (pid ".implode(',', $pids).") — use [--force] to override");
 
 			//Сигнатура процесса — видно в ps/proc
 			if (function_exists('cli_set_process_title'))
@@ -220,7 +220,7 @@
 
 			//сторожок «один инстанс»: уже работает — отказ; force обходит
 			if (empty($flags['force']) and ($status = $this->status($name))['running'])
-				throw new \Exception("Service '$name' is already running (pid ".implode(',', $status['pids']).")");
+				throw new \Exception("Service '$name' is already running (pid ".implode(',', $status['pids']).") — use [--force] to override");
 
 			//сырой лог демона: stdout/stderr мимо журнала (fwrite, fatals)
 			$log = $this->config['service']['logs'].DIRECTORY_SEPARATOR.$name.'.log';
@@ -475,12 +475,15 @@
 			return $file;
 		}
 
-		//Сигнатуры процесса службы: cmdline «console service run <name>» или title
+		//Сигнатуры процесса службы: cmdline «console service run <name>» или title.
+		//Имя обязано граничить пробелом или концом строки — \b тут нельзя:
+		//дефис тоже даёт границу слова и «service run vosk-full-scan»
+		//ложно матчился бы под службу «vosk»
 		private function signature($name)
 		{
 			return [
-				'~\bservice\s+run\s+'.preg_quote($name, '~').'\b~',
-				'~'.preg_quote(($this->config['service']['title'] ?? 'quark:service').":$name", '~').'~',
+				'~\bservice\s+run\s+'.preg_quote($name, '~').'(?:\s|$)~',
+				'~'.preg_quote(($this->config['service']['title'] ?? 'quark:service').":$name", '~').'(?:\s|$)~',
 			];
 		}
 
