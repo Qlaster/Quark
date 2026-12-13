@@ -84,7 +84,7 @@
                                     <tr>
                                         <td class="project-status">
 											{if $_svc['running']}
-												<span class="label label-primary"><i class="fa fa-play"></i> {$_svc['status']}</span>
+												<span class="label label-primary" data-off="{$status['stopped']}"><i class="fa fa-play"></i> {$_svc['status']}</span>
 											{else}
 												<span class="label"><i class="fa fa-stop"></i> {$_svc['status']}</span>
                                             {end}
@@ -95,7 +95,9 @@
                                             <small>{$cols['updated']} {$_svc['updated']}</small>
                                         </td>
 										<td class="project-title" title="{$cols['size']}">
-                                               <big><span class="fa fa-hdd-o"></span></big> <span> {$_svc['size']} </span>
+                                               <span>{$_svc['file']}</span>
+                                               <br/>
+                                               <small><span class="fa fa-hdd-o"></span> {$_svc['size']}</small>
                                         </td>
 										<td class="project-title" title="{$cols['pids']}">
 											{if $_svc['pids']}
@@ -103,16 +105,24 @@
                                             {end}
                                         </td>
 
-                                        <td class="project-completion">
-											 <span>{$_svc['file']}</span>
+                                        <td class="project-args">
+                                            <div class="input-group">
+                                                <span class="input-group-btn">
+													{if $_svc['running']}
+                                                    <a href="{$_svc['link']['stop']}" class="btn btn-white btn-sm"><i class="fa fa-stop"></i> {$cols['stop']} </a>
+													{else}
+                                                    <a href="{$_svc['link']['start']}" class="btn btn-white btn-sm svc-start"><i class="fa fa-play"></i> {$cols['start']} </a>
+                                                    {end}
+                                                </span>
+												{if !$_svc['running']}
+                                                <input type="text" class="form-control input-sm svc-args" placeholder="{$args['placeholder']}" title="{$args['placeholder']}">
+												{else}
+                                                <input type="text" class="form-control input-sm" disabled>
+                                                {end}
+                                            </div>
                                         </td>
 
                                         <td class="project-actions">
-											{if $_svc['running']}
-                                            <a href="{$_svc['link']['stop']}" class="btn btn-white btn-sm"><i class="fa fa-stop"></i> {$cols['stop']} </a>
-											{else}
-                                            <a href="{$_svc['link']['start']}" class="btn btn-white btn-sm"><i class="fa fa-play"></i> {$cols['start']} </a>
-                                            {end}
                                             <a href="{$_svc['link']['output']}" class="btn btn-white btn-sm svc-log" data-url="{$_svc['link']['output']}"><i class="fa fa-file-text-o"></i> {$cols['output']} </a>
                                             <a href="{$_svc['link']['code']}" class="btn btn-white btn-sm"><i class="fa fa-edit"></i> {$cols['code']} </a>
                                             {if $_svc['link']['config']}
@@ -121,7 +131,7 @@
                                         </td>
                                     </tr>
                                     <tr class="service-log-row" style="display:none;">
-                                        <td colspan="6"><pre class="service-log" style="max-height:400px; overflow:auto;"></pre></td>
+                                        <td colspan="6"><pre class="service-log" style="max-height:400px; overflow:auto; white-space:pre-wrap; overflow-wrap:break-word;"></pre></td>
                                     </tr>
                                     {end}
 
@@ -152,25 +162,83 @@
 
     <script>
     $(function() {
-        //клик по "Лог" — спойлер с журналом прямо под строкой службы
+
+        //Старт с параметрами: поле .svc-args в строке добивается в href
+        //ссылки как ?args=... — контроллер разложит строку в argv службы.
+        //Пустое поле → чистая ссылка без параметров
+        $('#table-services').on('click', '.svc-start', function(e) {
+            var args = $(this).closest('tr').find('.svc-args').val();
+            if (args) this.href += '&args=' + encodeURIComponent($.trim(args));
+        });
+
+        //Клик по «Вывод» — спойлер с журналом разворачивается прямо
+        //под строкой службы (вторая строка таблицы .service-log-row)
         $('#table-services').on('click', '.svc-log', function(e) {
             e.preventDefault();
             var $row = $(this).closest('tr').next('.service-log-row');
 
+            //открыт — закрываем, повторный клик работает как toggle
             if ($row.is(':visible')) { $row.hide(); return; }
+
+            //первая загрузка — запрашиваем лог по ?output=<name>
+            //(AJAX-ветка контроллера отдаёт json {running, data})
             if (!$row.data('loaded')) {
                 var $pre = $row.find('.service-log').text('…');
-                $.get($(this).data('url')).done(function(data) {
-                    $pre.text(data || '—');
+                $.get($(this).data('url')).done(function(resp) {
+                    $pre.text(resp.data || '—');
+                    //лог — tail: приземляемся на последнюю (самую свежую) строку
+                    $pre[0].scrollTop = $pre[0].scrollHeight;
+                    //запоминаем живость: у мёртвой службы лог статичен,
+                    //опрашивать его незачем (см. опрос ниже)
+                    $row.data('live', resp.running);
                     $row.data('loaded', true).show();
                 });
             }
-            else $row.show();
+            else $row.show();   //уже грузили — просто раскрываем
         });
+
+        //Автообновление вывода (live-tail): каждые 2с перезапрашиваем лог
+        //открытых спойлеров, но только если скролл прижат к низу —
+        //читающего вверху не дёргаем и текст ему не подменяем
+        setInterval(function() {
+            $('.service-log-row:visible').each(function() {
+                var $row = $(this);
+
+                //служба уже помечена мёртвой — лог не меняется, не спамим
+                if ($row.data('live') === false) return;
+
+                var el = $row.find('.service-log')[0];
+                if (!el) return;
+
+                //скролл оторван от низа (допуск 5px) — пропускаем цикл
+                if (el.scrollHeight - el.scrollTop - el.clientHeight > 5) return;
+
+                //url лога берём из ссылки «Вывод» предыдущей строки
+                var url = $row.prev().find('.svc-log').data('url');
+                if (!url) return;
+
+                $.get(url).done(function(resp) {
+                    $(el).text(resp.data || '—');
+                    el.scrollTop = el.scrollHeight;   //удерживаем низ после подмены
+
+                    if (resp.running) return;
+
+                    //служба умерла при открытом спойлере: глушим опрос
+                    //и честно переворачиваем метку статуса в «Остановлена»
+                    $row.data('live', false);
+                    var $l = $row.prev().find('.label');
+                    $l.removeClass('label-primary').find('i').attr('class', 'fa fa-stop');
+                    //текст метки — последний текстовый узел после <i>;
+                    //слово «Остановлена» приезжает локализованным в data-off
+                    if ($l.data('off')) $l.contents().last()[0].nodeValue = ' ' + $l.data('off');
+                });
+            });
+        }, 2000);
     });
 
-    //живой поиск по таблице служб; строки-спойлеры лога пропускаем
-    //и гасим вместе с их службой
+    //Живой поиск по таблице служб (onkeyup на поле поиска):
+    //строки-спойлеры лога в поиске не участвуют и гасятся вместе
+    //со своей службой, если та не совпала
     function tableSearch(table, phrase)
     {
         var reg = new RegExp(phrase.value, 'i');
@@ -178,11 +246,15 @@
             var row = table.rows[i];
             if ($(row).hasClass('service-log-row')) continue;
 
+            //хоть одна ячейка совпала с фразой — строка видима
             var hit = false;
             for (var j = row.cells.length - 1; j >= 0; j--)
                 if (reg.test(row.cells[j].innerHTML)) { hit = true; break; }
 
             row.style.display = hit ? "" : "none";
+
+            //промах — прячем и прицепленный спойлер лога,
+            //чтобы не висел без своей строки
             var logRow = $(row).next('.service-log-row');
             if (logRow.length && !hit) logRow.hide();
         }

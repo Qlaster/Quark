@@ -15,7 +15,13 @@
 	{
 		try
 		{
-			if ($action === 'start')     $APP->service->start($sname);
+			//Параметры запуска — свободная строка, как в консоли: '8000 debug port=9000 --force'
+			$args = $action === 'start'
+				? preg_split('/\s+/', trim($_GET['args'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: []
+				: [];
+
+			if ($action === 'start')
+				$APP->service->start($sname, $args, ['force' => in_array('--force', $args, true)]);
 			elseif ($action === 'stop')  $APP->service->stop($sname);
 
 			//абсолютный путь — относительный Location дублирует сегменты URL
@@ -33,9 +39,16 @@
 	{
 		$data = $APP->service->output($oname, 200) ?: $content['output']['empty'];
 
-		//AJAX-спойлер строки — отдаём сырой текст
+		//AJAX-спойлер строки — json {running, data}: живость заодно,
+		//чтобы клиент не опрашивал лог остановленной службы
 		if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest')
-			exit($data);
+		{
+			header('Content-Type: application/json');
+			exit(json_encode([
+				'running' => $APP->service->status($oname)['running'],
+				'data'    => $data,
+			]));
+		}
 
 		$content['services']['output'] = [
 			'name' => $oname,

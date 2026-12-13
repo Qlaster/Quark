@@ -13,6 +13,7 @@ if (PHP_VERSION_ID > 80000)
 						'Creation of dynamic property',
 						'Undefined array key',
 						'Undefined variable',
+						'Undefined property',
 						'Passing null to parameter' //Deprecated: func(): Passing null to parameter #N (PHP 8.1+)
 					];
 

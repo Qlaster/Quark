@@ -33,7 +33,9 @@
 ├─ 2. Фасад-фолбэк: если файла нет — $APP->{a} существует и
 │     у него есть метод {b} → вызов $APP->a->b(c, ...).
 │     Аргументы '{'/'[' разворачиваются json_decode.
-│     Печать возврата: scalar → строка, array → JSON, null → тишина.
+│     Печать возврата: только если метод промолчал —
+│     вывод метода и return это один результат, не два
+│     (см. «Фасад-фолбэк: каналы результата»).
 │
 ├─ 3. Фасад есть, метода нет → оглавление: список public-методов.
 │
@@ -446,11 +448,87 @@ eta        = 120      ; секунды → Retry-After + Refresh
 Без файла-команды диспетчер может вызвать метод фасада:
 
 ```bash
-./console <facade>             # оглавление public-методов
+./console <facade>                # оглавление public-методов
 ./console <facade> <method> a b   # $APP->facade->method('a','b')
+./console controller run clip/select   # контроллеры тоже через фасад
 ```
 
 Аргументы, начинающиеся с `{` или `[`, декодируются как JSON.
+
+### Каналы результата: вывод vs return
+
+У вызванного метода два канала результата: побочный вывод (`echo`)
+и возвращаемое значение. Фолбэк буферизует вызов и печатает ровно
+**один** результат:
+
+- метод вывел → stdout получает его вывод как есть, return гасится;
+- метод молчал → печатается return (scalar → строка, array → JSON,
+  null → тишина).
+
+```text
+./console (скрипт)
+│   $_ENV ← .env, include core.php, $APP = new APP(...)
+│
+└─► $APP->console                            ← APP::__get('console')
+    │   include engine/facades/console.php → new QConsole
+    │
+    └─► QConsole::dispatch(['controller','run','test/file'])
+        │
+        ├─► 1. resolve()        engine/console/controller*.php — нет
+        │                       → $file = null
+        │
+        └─► 2. fallback()       $facades['controller'] есть
+            │
+            ├─► $facade = $APP->controller   ← APP::__get → include
+            │                                 engine/facades/controller.php
+            │                                 → new Controller(controller.ini)
+            │
+            ├─► method_exists($facade,'run') → true
+            │
+            ├─► $level = ob_get_level(); ob_start()   ─┐ захват канала
+            │                                          │ «вывод метода»
+            ├─► $result = Controller::run('test/file') │
+            │    ├─ realpath('test/file')              │
+            │    │    → 'app/controllers/test/file.php'│
+            │    │                                     │
+            │    └─ $result = include $ctrl            │
+            │         │                                │
+            │         │   ┌───────────────────────┐    │
+            │         ├──►│ внутри: echo 1;       │────┼─► в буфер: '1'
+            │         │   └───────────────────────┘    │
+            │         │   include без return → int(1)  │
+            │    ◄────┘   $result = 1                  │
+            │         └─ run() → return 1             ─┘
+            │
+            ├─► finally: $printed = ob_get_clean() = '1'
+            │            echo $printed        ──► stdout: "1"
+            │
+            └─► if ($result !== null and $printed === '')
+                    echo $result              ← не выполнится:
+                                                $printed = '1' ≠ ''
+```
+
+Тот же вызов молчалого метода (`return ['a'=>1]` без echo) →
+stdout получает JSON результата.
+
+Края и компромиссы:
+
+- `ob_get_clean` снимает буфер только если верхний — наш
+  (сравнение `ob_get_level` до/после): метод, снявший чужой буфер,
+  не украдёт чужой контент — получим `''` и покажем return.
+- Метод открыл буфер и забыл закрыть → снимется его буфер (это
+  тоже его вывод), наш дофлашится shutdown'ом. Безопасная
+  деградация: вывод доедет до stdout, просто позже и мимо `$printed`.
+- Исключение в методе → его частичный вывод печатается из `finally`
+  (раньше шёл в stdout до броска), дальше — кот + stderr + exit≠0.
+- `exit`/`die` внутри метода → буфер флашится при shutdown,
+  вывод не теряется.
+- Осознанно: «вывел И вернул» → виден только вывод. Если появится
+  метод с содержательным return при выводе — режим расширяется
+  через `print-return` (console.ini/флаг), точка есть в fallback.
+- Буферизация откладывает вывод до конца вызова — «прогресс-точки»
+  покажутся скопом. Для ad-hoc вызовов нормально; долгоиграющее
+  выводите через команды-файлы или службы.
 
 ---
 

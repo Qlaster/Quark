@@ -23,8 +23,15 @@
  */
 
 
-
  echo "Hi! I'm new service!";
 
- sleep(30);
+ for ($i = 0; $i < 15; $i++)
+	{
+		echo "Headbeat: ".time();
+       sleep(2);
+	}
+
+ 
+
+ sleep(1);
 
