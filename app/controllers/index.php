@@ -59,6 +59,17 @@
 						//Строим объект контента
 						//~ $content[$class][$name] = $APP->controller->run($tag['data'], $APP);
 					break;
+				case 'catalog':
+						//Класс и название тега — как у object/source
+						list ($class, $name) = explode(':', $tag['name']);
+						$class = base64_decode($class);
+						$name  = base64_decode($name);
+						//data = "справочник\nwhere-условие"
+						list ($catalogName, $where) = explode("\n", $tag['data'], 2);
+						//view() возвращает справочник с записями в ['list'] + метаданные полей;
+						//пустое условие — fallback на events.view.where самого каталога
+						$content[$class][$name] = $APP->catalog->view($catalogName, ['where' => trim($where ?? '') ?: null]);
+					break;
 				default:
 
 			}

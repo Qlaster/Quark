@@ -28,6 +28,11 @@
 		if ($key === 'password.hash')
 			return in_array($v, ['default','md5','bcrypt','argon2i','argon2id'], true) ? $v : null;
 
+		//ip.allow — textarea: маски могут идти построчно или через запятую —
+		//нормализуем в запятую (allowIp понимает обе формы)
+		if ($key === 'ip.allow')
+			return implode(',', array_filter(array_map('trim', preg_split('/[\r\n,]+/', (string) $v, -1, PREG_SPLIT_NO_EMPTY))));
+
 		//классы приходят массивом чекбоксов → json-список валидных
 		if ($key === 'password.classes')
 			return json_encode(array_values(array_intersect(

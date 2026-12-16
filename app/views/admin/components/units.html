@@ -85,26 +85,14 @@
                                             <small>{$cols['updated']} {$_unit['create']}</small>
                                         </td>
 										<td class="project-title" title="{$cols['size']['title']}">
-                                               <big><span class="fa fa-hdd-o"></span></big> <span> {$_unit['size']} </span>
+                                               <span>{$_unit['file']}</span>
+                                               <br/>
+                                               <small><span class="fa fa-hdd-o"></span> {$_unit['size']}</small>
                                         </td>
 										<td class="project-title" title="{$cols['time']['title']}">
 											{if $_unit['analize']['runtime']}
                                                <big><span class="fa fa-clock-o"></span></big> <span> {$_unit['analize']['runtime']}{$suffix['sec']}</span>
                                             {end}
-                                        </td>
-
-                                        <td class="project-completion">
-											 <span>{$_unit['file']}</span>
-											 <br>
-											 <small>{$_unit['md5']}</small>
-<!--
-											 {if $_unit['analize']}
-                                                <small>Предполагаемое влияние на загрузку: </small>
-                                                <div class="progress progress-mini">
-                                                    <div style="width: {$_unit['analize']['timeload']}%;" class="progress-bar"></div>
-                                                </div>
-                                             {end}
--->
                                         </td>
 
 

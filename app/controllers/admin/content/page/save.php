@@ -54,15 +54,30 @@
 			case "=":
 				if ( $value['data'] != '' )
 				{
+					$tag_name = substr($tag, 1);
 					$hidden = $content[$tag_name]['hidden']; //TODO:отрефакторить
 
-					$tag_name = substr($tag, 1);
 					$content[$tag_name]['name'] = $tag_name;
 					//$buffer = explode(':', $value);
 					$content[$tag_name]['type'] = 'source';
 					$content[$tag_name]['data'] = $value['data'];
 					$content[$tag_name]['hidden'] = $hidden; //TODO:отрефакторить
 					//~ $content[$tag_name]['hidden'] = $value['hidden'] ? 'checked' : null;
+				}
+
+				break;
+			case "#":
+				if ( $value['data'] != '' )
+				{
+					$tag_name = substr($tag, 1);
+					$hidden = $content[$tag_name]['hidden'];
+
+					$content[$tag_name]['name'] = $tag_name;
+					$content[$tag_name]['type'] = 'catalog';
+					//имя каталога и условие отбора упакованы в data через \n:
+					//data = "catalog\nwhere-условие" (колонки where в таблице нет)
+					$content[$tag_name]['data'] = $value['data']."\n".trim($value['where'] ?? '');
+					$content[$tag_name]['hidden'] = $hidden;
 				}
 
 				break;

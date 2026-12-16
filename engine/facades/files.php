@@ -116,7 +116,11 @@
 			while (($cv_file = readdir($fp)) !== false)
 			{
 				if ($cv_file === '.' || $cv_file === '..') continue;
-				$fullPath = $folder . DIRECTORY_SEPARATOR . $cv_file;
+				//папка с хвостовым сепаратором — без двойного 'dir//file'
+				//(rtrim не съест корень: '/' → '' → подставляем '/' обратно)
+				$fullPath = rtrim($folder, DIRECTORY_SEPARATOR) ?: DIRECTORY_SEPARATOR;
+				if (substr($fullPath, -1) !== DIRECTORY_SEPARATOR) $fullPath .= DIRECTORY_SEPARATOR;
+				$fullPath .= $cv_file;
 
 				if (is_file($fullPath))
 				{

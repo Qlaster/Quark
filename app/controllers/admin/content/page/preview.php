@@ -24,12 +24,29 @@
 			case "=":
 				if ( $value['data'] != '' )
 				{
-					$hidden = $content[$tag_name]['hidden']; //TODO:отрефакторить
 					$tag_name = substr($tag, 1);
+					//скрытый тег: флаг живёт на ~-двойнике — его пропустили выше
+					if ($page['content']['~'.$tag_name]['hidden']) break;
+					$hidden = $content[$tag_name]['hidden']; //TODO:отрефакторить
 					$content[$tag_name]['name'] = $tag_name;
 					$content[$tag_name]['type'] = 'source';
 					$content[$tag_name]['data'] = $value['data'];
 					$content[$tag_name]['hidden'] = $hidden; //TODO:отрефакторить
+				}
+
+				break;
+			case "#":
+				if ( $value['data'] != '' )
+				{
+					$tag_name = substr($tag, 1);
+					//скрытый тег: флаг живёт на ~-двойнике — его пропустили выше
+					if ($page['content']['~'.$tag_name]['hidden']) break;
+					$hidden = $content[$tag_name]['hidden'];
+					$content[$tag_name]['name'] = $tag_name;
+					$content[$tag_name]['type'] = 'catalog';
+					//имя каталога и условие отбора упакованы в data через \n — как в save.php
+					$content[$tag_name]['data'] = $value['data']."\n".trim($value['where'] ?? '');
+					$content[$tag_name]['hidden'] = $hidden;
 				}
 
 				break;

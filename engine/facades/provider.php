@@ -88,7 +88,9 @@
 			$providerlist = $this->utils->listing($this->config['folder'] .DIRECTORY_SEPARATOR. $path, $math);
 
 			foreach ($providerlist as &$filePath)
-				$filePath = mb_substr($filePath, $pathLength);
+				//utils-листинг на вход с хвостовым сепаратором возвращает
+				//«dir//file» — срезаем лидирующие сепараторы после префикс-резки
+				$filePath = ltrim(mb_substr($filePath, $pathLength), '/\\');
 
 			return $providerlist;
 		}

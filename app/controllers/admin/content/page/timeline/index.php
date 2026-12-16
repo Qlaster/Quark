@@ -18,6 +18,27 @@
 
 	$previousPage = [];
 
+	//Человекочитаемый вид записи: имя b64:b64 → class:name,
+	//object data → коллекция:объект, catalog data → имя — условие отбора
+	$decode = function($data)
+	{
+		if (strpos($data['name'], ':') !== false)
+			$data['name'] = implode(':', array_map('base64_decode', explode(':', $data['name'], 2)));
+
+		switch ($data['type'])
+		{
+			case 'object':
+				$data['data'] = implode(':', array_map('base64_decode', explode(':', $data['data'], 2)));
+				break;
+			case 'catalog':
+				list ($catalog, $where) = explode("\n", $data['data'], 2);
+				$data['data'] = $catalog.($where ? ' — '.trim($where) : '');
+				break;
+		}
+		return $data;
+	};
+
+
 	foreach ($versions as &$record)
 	{
 		//Получим страницу из истории
@@ -38,7 +59,7 @@
 			//Если эта переменная добавлена
 			if (!isset($previousPage['content'][$varname]))
 			{
-				$history[$record['version']]['insert'][$varname] = $data;
+				$history[$record['version']]['insert'][$varname] = $decode($data);
 				unset($previousPage['content'][$varname]);
 				continue;
 			}
@@ -46,7 +67,7 @@
 			//Если эта переменная была изменена
 			if ($previousPage['content'][$varname]['data'] != $data['data'])
 			{
-				$history[$record['version']]['update'][$varname] = $data;
+				$history[$record['version']]['update'][$varname] = $decode($data);
 				unset($previousPage['content'][$varname]);
 				continue;
 			}
@@ -71,7 +92,7 @@
 
 		//Оставшиеся переменные запишем в удаленные - их нет в текущей версии страницы
 		if ($previousPage['content'])
-			$history[$record['version']]['delete'] = $previousPage['content'];
+			$history[$record['version']]['delete'] = array_map($decode, $previousPage['content']);
 		//Теперь это станет предыдущей версией
 		$previousPage = $currentPage;
 	}

@@ -97,6 +97,15 @@
 				$content['providers'] = $APP->provider->listing();
 				sort($content['providers']);
 
+				//Список справочников + карта их полей (подсказка к условию отбора)
+				//listing() → ассоциативная мапа "имя => описание" — берём имена
+				$content['catalogs'] = array_keys((array) $APP->catalog->listing());
+				sort($content['catalogs']);
+				$catalogFields = [];
+				foreach ($content['catalogs'] as $cat)
+					$catalogFields[$cat] = implode(', ', array_keys((array) $APP->catalog->fields($cat)));
+				$content['catalog_fields'] = json_encode($catalogFields, JSON_UNESCAPED_UNICODE);
+
 
 				//Построим имена всех объектов в коллекции
 				//TODO: Код альфа. Ибо при большом количестве объектор это будет безбожно лагать
@@ -457,6 +466,21 @@
 
 					//Скрывать ли элемент
 					$f_tag['hidden'] = $this->page['content'][$html_tag_name]['hidden'];
+
+					//Режим источника по сохранённому типу: src=провайдер, cat=справочник, obj=объект
+					$f_tag['src'] = ($this->page['content'][$html_tag_name]['type'] ?? null) === 'source';
+					$f_tag['cat'] = ($this->page['content'][$html_tag_name]['type'] ?? null) === 'catalog';
+					$f_tag['obj'] = !$f_tag['src'] && !$f_tag['cat'];
+
+					//Источник «справочник»: имя каталога + условие отбора
+					//(в записи они упакованы в data через \n)
+					$f_tag['catalog']['name'] = '#'.$html_tag_name;
+					if ($f_tag['cat'])
+					{
+						$catbuf = explode("\n", $this->page['content'][$html_tag_name]['data'], 2);
+						$f_tag['catalog']['data']  = $catbuf[0];
+						$f_tag['catalog']['where'] = $catbuf[1] ?? '';
+					}
 
 
 					//=========================================

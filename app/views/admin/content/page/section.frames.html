@@ -63,8 +63,21 @@
 											<label role="button" class="pull-right control-label well !alert-info" style="padding: 7px 10px">{$_block['head']}</label>
 										</div>
 
-										<div class="col-sm-4 col-xs-8">
-												<select name="content[{$_block['name']}][data]" data-placeholder="Связать с объектом" class="form-control chosen-select-deselect"  tabindex="2">
+										<!-- переключатель источника: объект|провайдер -->
+										<div class="col-sm-3 col-xs-12">
+											<div class="btn-group src-seg" role="group">
+												<button type="button" class="btn btn-sm btn-white {if $_block['obj']} active {end}"><i class="fa fa-cube"></i> {$source['object']}</button>
+												<button type="button" class="btn btn-sm btn-white {if $_block['src']} active {end}"><i class="fa fa-plug"></i> {$source['provider']}</button>
+												<button type="button" class="btn btn-sm btn-white {if $_block['cat']} active {end}"><i class="fa fa-table"></i> {$source['catalog']}</button>
+											</div>
+										</div>
+
+										<div class="col-sm-7 col-xs-12">
+
+										<!-- источник «объект»: селект + инструменты объекта -->
+										<div class="ctrl-object {if !$_block['obj']} hidden {end}" style="display:flex; align-items:flex-start">
+										<div style="flex:1; margin-right:5px">
+												<select name="content[{$_block['name']}][data]" data-placeholder="Связать с объектом" class="form-control chosen-select-deselect"  tabindex="2" {if !$_block['obj']} disabled {end}>
 													<option value=""></option>
 
 													{foreach $_block['select'] as $_object}
@@ -108,12 +121,12 @@
 
 										</div>
 
-										<div class="col-sm-1 col-xs-4 !row p-none">
+										<div>
 
 											<div class="btn-group">
 												<button data-toggle="dropdown" title="Редактировать объекты" class="btn btn-white !btn-sm dropdown-toggle"><i class="fa fa-search"></i> <span class="caret"></span></button>
 
-												<ul class="dropdown-menu" >
+												<ul class="dropdown-menu dropdown-menu-right" style="right:0; left:auto">
 													<label class="!label label-success !text-center !btn btn-block ibox-content p-2 m-2">&nbsp;{$_block['openas']['head']}</label>
 													{foreach $_block['openas']['list'] as $_handler => $_menuelem}
 														<li class="{$_menuelem['class']}"><a !href="" onclick="openas('{$_block['openas']['name']}', '{$_handler}')">{$_menuelem['head']}</a></li>
@@ -126,15 +139,37 @@
 											</div>
 										</div>
 
-										<div class="col-sm-5 col-xs-12">
+										</div>
+
+										<!-- источник «провайдер»: путь поставщика -->
+										<div class="ctrl-provider {if !$_block['src']} hidden {end}">
 												<div class="input-group">
-													<input name="content[{$_block['edit']['name']}][data]" list="data-providers" type="text" placeholder="Путь поставщика данных или ссылку на ресурс" title="Поставщики данных находятся в app/providers" value="{$_block['edit']['value']}" class="form-control">
+													<input name="content[{$_block['edit']['name']}][data]" list="data-providers" type="text" placeholder="Путь поставщика данных или ссылку на ресурс" title="Поставщики данных находятся в app/providers" value="{$_block['edit']['value']}" class="form-control" {if !$_block['src']} disabled {end}>
                                                     <span class="input-group-btn">
                                                         <a class="btn btn-white btn-bitbucket ml-2 view-provider-button" data-providerhandler="{$form['file']['providerhandler']}" #id="view-provider-button" title="Открыть файл">
 															<i class="fa fa-code"></i>
 														</a>
                                                     </span>
                                                 </div>
+										</div>
+
+										<!-- источник «справочник»: каталог + условие отбора -->
+										<div class="ctrl-catalog {if !$_block['cat']} hidden {end}" data-fields='{$catalog_fields}' style="display:flex; align-items:flex-start">
+											<select name="content[{$_block['catalog']['name']}][data]" class="form-control cat-name" style="width:170px" {if !$_block['cat']} disabled {end}>
+												{foreach $catalogs as $_catname}
+												<option value="{$_catname}" {if $_block['catalog']['data'] == $_catname} selected {end}>{$_catname}</option>
+												{end}
+											</select>
+											<div style="flex:1; margin-left:5px">
+												<div class="input-group">
+													<input name="content[{$_block['catalog']['name']}][where]" type="text" class="form-control cat-where" placeholder="{$source['where']}" value="{$_block['catalog']['where']}" {if !$_block['cat']} disabled {end}>
+													<span class="input-group-btn">
+														<a class="btn btn-white btn-bitbucket cat-open" target="_blank" title="Открыть справочник"><i class="fa fa-table"></i></a>
+													</span>
+												</div>
+												<!-- <small class="cat-fields text-muted"></small> -->
+											</div>
+										</div>
 										</div>
 
 									</div>
@@ -184,6 +219,39 @@
 
 								$(`input[name="content[${providerName}][data]"]`).val('');
 								$(`select[name="content[${objectName}][data]"]`).val('').trigger('chosen:updated');
+							});
+
+							//Переключатель источника: объект|провайдер — контролы чередуются,
+							//неактивному [data]-полю ставим disabled, чтобы оно не уехало в POST
+							//(сам переключатель name не имеет — в сохранение не участвует)
+							$(document).on('click', '.src-seg .btn', function() {
+								var $row = $(this).closest('.form-group');
+								var i    = $(this).index();   //0-объект, 1-провайдер, 2-справочник
+
+								$row.find('.src-seg .btn').removeClass('active');
+								$(this).addClass('active');
+
+								//класс hidden у Bootstrap с !important — двигаем именно класс
+								$row.find('.ctrl-object').toggleClass('hidden',   i !== 0);
+								$row.find('.ctrl-provider').toggleClass('hidden', i !== 1);
+								$row.find('.ctrl-catalog').toggleClass('hidden',  i !== 2);
+								$row.find('.ctrl-object select').prop('disabled', i !== 0).trigger('chosen:updated');
+								$row.find('.ctrl-provider input').prop('disabled', i !== 1);
+								$row.find('.ctrl-catalog select, .ctrl-catalog input').prop('disabled', i !== 2);
+							});
+
+							//Подсказка полей справочника под полем условия + ссылка «открыть»
+							//карта полей читается из data-атрибута зоны (script-блоки шаблонизатором не обрабатываются)
+							function catSync($row, name) {
+								var catalogFields = $row.find('.ctrl-catalog').data('fields') || {};
+								$row.find('.cat-where').attr('title', catalogFields[name] ? 'поля: ' + catalogFields[name] : '');
+								$row.find('.cat-open').attr('href', 'admin/catalogs/view?name=' + encodeURIComponent(name));
+							}
+							$(document).on('change', '.cat-name', function() {
+								catSync($(this).closest('.form-group'), this.value);
+							});
+							$('.cat-name').each(function() {
+								catSync($(this).closest('.form-group'), this.value);
 							});
 
 

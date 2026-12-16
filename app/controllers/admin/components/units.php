@@ -29,7 +29,6 @@
 		$content['units']['list'][$key]['link']['config']	= "admin/tools/codeeditor/?config=".unit_config_file($unitfile);
 		$content['units']['list'][$key]['link']['code']		= "admin/tools/codeeditor/?file=$unitfile";
 
-		$content['units']['list'][$key]['md5'] = md5($unitfile);
 		$content['units']['list'][$key]['testlink'] = "admin/components/inittest?facade=".$content['units']['list'][$key]['alias'];
 
 		$content['units']['list'][$key]['analize']['status'] = $content['status']['idle'];
